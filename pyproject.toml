@@ -1,0 +1,49 @@
+[project]
+name = "agent-protocols"
+version = "0.1.0"
+description = "Prototype lab comparing A2A, MCP and LangGraph for agent-to-agent communication patterns"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    # A2A stack (spec 1.0)
+    "a2a-sdk[http-server]>=1.1.2",
+    # MCP stack (spec 2026-07-28, SDK v2)
+    "mcp>=2.0.0",
+    # LangGraph stack
+    "langgraph>=1.2",
+    "langchain>=1.3",
+    "langchain-openai>=1.5",
+    "langgraph-supervisor>=0.0.10",
+    "langgraph-swarm>=0.0.10",
+    # shared
+    "openai>=1.50",
+    "httpx>=0.28",
+    "uvicorn>=0.32",
+    "starlette>=0.41",
+]
+
+[project.scripts]
+agent-protocols-demo = "agent_protocols.demos.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_protocols"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
