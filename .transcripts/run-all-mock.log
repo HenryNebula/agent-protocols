@@ -1,0 +1,593 @@
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-routing   [brain=mock · stack=a2a · i=1/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-research up on :9101 (pid 1174543)
+  ⚑ a2a-math up on :9102 (pid 1174565)
+  ⚑ a2a-writer up on :9103 (pid 1174569)
+
+▶ Step 1 — discover: resolve every Agent Card
+← GET http://127.0.0.1:9101/.well-known/agent-card.json
+card[research]: Protocol Researcher — skills=['protocol_qa'] streaming=True
+← GET http://127.0.0.1:9102/.well-known/agent-card.json
+card[math]: Mathematician — skills=['arithmetic'] streaming=True
+← GET http://127.0.0.1:9103/.well-known/agent-card.json
+card[writer]: Technical Writer — skills=['prose'] streaming=True
+
+▶ Step 2 — dispatch: pick a card per question, send peer-to-peer
+  ⚑ router brain=mock → shared rule-based planner picked 'math'
+→ JSON-RPC message/send → Mathematician  What is 17*23+5?
+← final task [3]  17*23+5 = 396
+  Mathematician: 17*23+5 = 396
+  ⚑ router brain=mock → shared rule-based planner picked 'research'
+→ JSON-RPC message/send → Protocol Researcher  Which layer does A2A operate at — tool extension or agent federation?
+← final task [3]  A2A (Agent2Agent, now a Linux Foundation project, spec 1.0) is an open protocol
+  Protocol Researcher: A2A (Agent2Agent, now a Linux Foundation project, spec 1.0) is an open
+                       protocol for agent-to-agent communication: each agent advertises an
+                       Agent Card (name, skills, endpoint), and peers exchange messages over
+                       HTTP JSON-RPC with a task lifecycle (submitted/working/completed),
+                       multi-turn contexts, and SSE streaming.
+  ⚑ router brain=mock → shared rule-based planner picked 'writer'
+→ JSON-RPC message/send → Technical Writer  Write a paragraph explaining MCP sampling.
+← final task [3]  [mock:writer] In practice, MCP sampling looks less like magic and more like good
+  Technical Writer: [mock:writer] In practice, MCP sampling looks less like magic and more
+                    like good plumbing. Teams start with one capable agent, then add a second,
+                    and suddenly the question of who talks to whom — and in what format —
+                    becomes real. That is the seam such a system addresses: agree on the
+                    contract, keep the internals opaque, and let each side evolve behind a
+                    stable interface.
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — Discovery is a protocol feature: the Agent Card is a machine-readable capability
+manifest fetched from a well-known URL, and dispatch is peer-to-peer over JSON-RPC. No central
+registry, no shared process — each agent owns its identity and endpoint.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-supervisor   [brain=mock · stack=a2a · i=2/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-math on :9102 already healthy — reusing
+  ⚑ a2a-writer on :9103 already healthy — reusing
+  ⚑ a2a-supervisor up on :9110 (pid 1174570)
+
+▶ Outer hop — client → supervisor (:9110), card first
+card: Dispatch Supervisor — Plans which specialist agents to call, calls them over A2A,
+      synthesises.
+→ JSON-RPC message/send → Dispatch Supervisor  Compute 12*12, then write one sentence about why the result is famous.
+  ⚑ inside the supervisor's executor (server-side wire log):
+← final task [3]  [mock:supervisor] Delegation complete — 8 specialist(s) consulted. Consolidated
+supervisor → client: [mock:supervisor] Delegation complete — 8 specialist(s) consulted.
+                     Consolidated answer: Mathematician: 12*12 = 144; Technical Writer:
+                     [mock:writer] In practice, the number 144 looks less; more like good
+                     plumbing. Teams start with one capable agent, then; add a second, and
+                     suddenly the question of who talks to; whom — and in what format —
+                     becomes real. That is; the seam why the result is famous addresses: agree
+                     on the; contract, keep the internals opaque, and let each side evolve
+                     behind; a stable interface.. Original request satisfied end-to-end.
+  ⚑ each worker hop = card-less direct send (supervisor caches nothing; fresh client per call)
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — A2A composes recursively: the supervisor is an autonomous agent with its own card, and
+it is simultaneously an A2A client of the workers. The cost is visible too — every hop is a
+network round-trip plus re-serialisation, with no shared memory; task state lives in each
+server's own task store.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-debate   [brain=mock · stack=a2a · i=3/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-pro up on :9104 (pid 1174580)
+  ⚑ a2a-con up on :9105 (pid 1174644)
+→ round 1 · message/send → PRO (context new)  Agent protocols are over-engineered for most teams.
+  PRO r1: [mock:pro r1] Standards beat ad-hoc glue: a published contract means teams can swap
+          implementations without re-plumbing.. (motion: 'Agent protocols are over-engineered
+          for most teams.')
+← task states [3]
+→ round 1 · message/send → CON (context new)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  CON r1: [mock:con r1] Most teams have three agents in one repo; a federation protocol is
+          bureaucracy for a party of one.. (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.\n')
+← task states [3]
+→ round 2 · message/send → PRO (context 1aea3354)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  PRO r2: [mock:pro r2] Discovery pays for itself: capability manifests let orchestrators find
+          the right agent at runtime instead of hardcoding endpoints.. Your opponent argued
+          "without re-plumbing.. (motion: 'Agent protocols are over-engineered for most
+          teams.')" — which confuses plumbing standards with product value. (motion: 'Motion:
+          Agent protocols are over-engineered for most teams.\n')
+← task states [3]
+→ round 2 · message/send → CON (context 030257f1)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  CON r2: [mock:con r2] Every protocol hop is a serialisation boundary — you trade shared-
+          memory speed for JSON on localhost.. Your opponent argued "one.. (motion: 'Motion:
+          Agent protocols are over-engineered for most teams.\n')" — which confuses plumbing
+          standards with product value. (motion: 'Motion: Agent protocols are over-engineered
+          for most teams.\n')
+← task states [3]
+→ round 3 · message/send → PRO (context 1aea3354)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  PRO r3: [mock:pro r3] Auditability: task lifecycles and message boundaries give ops teams
+          something to trace when (not if) agents misbehave.. Your opponent argued "value.
+          (motion: 'Motion: Agent protocols are over-engineered for most teams.\n')" — which
+          confuses plumbing standards with product value. (motion: 'Motion: Agent protocols
+          are over-engineered for most teams.\n')
+← task states [3]
+→ round 3 · message/send → CON (context 030257f1)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  CON r3: [mock:con r3] The hard part of multi-agent systems is context and errors, not
+          transport; none of these specs solve that.. Your opponent argued "value. (motion:
+          'Motion: Agent protocols are over-engineered for most teams.\n')" — which confuses
+          plumbing standards with product value. (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.\n')
+← task states [3]
+
+▶ Judgement — orchestrator-side brain
+JUDGE: [mock:judge] Weighing three rounds each: PRO wins on interoperability and audit trail;
+       CON wins on honest scoping. Verdict: adopt A2A/MCP at service boundaries, keep
+       LangGraph inside the process. Motion ('CON final: [mock:con r3] The hard part of multi-
+       ag') — split decision, PRO on points.
+  ⚑ contexts persisted server-side across rounds (context_id continuation)
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — A2A's task/context model carries durable multi-turn sessions: each debater keeps
+server-side history keyed by context_id, and every send shows task-state transitions. But
+observe the topology — the debaters never talk to each other directly; a client orchestrates
+every turn. Peer-to-peer *addressability* ≠ peers initiating dialogue.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-streaming   [brain=mock · stack=a2a · i=4/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-writer on :9103 already healthy — reusing
+
+▶ Step 1 — baseline: non-streaming message/send
+  ⋅ events received: 1
+  ⋅ wall time: 0.50s
+
+▶ Step 2 — streaming: subscribe to the SSE flow
+← SSE task
+← SSE status_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE status_update
+
+▶ Step 3 — compare
+  ⋅ time-to-first-event (streaming): 0.02s
+  ⋅ streaming events: 10 (task, status_update, artifact_update, artifact_update, artifact_update, artifact_update, artifact_update, artifact_update, artifact_update, status_update)
+  ⋅ streaming wall time: 0.50s
+  ⋅ non-streaming wall time: 0.50s
+  ⋅ identical final text: True
+  Technical Writer: [mock:writer] In practice, Write a 200-word history of how AI agents
+                    learned to talk to looks less like magic and more like good plumbing.
+                    Teams start with one capable agent, then add a second, and suddenly the
+                    question of who talks to whom — and in what format — becomes real. That is
+                    the seam such …
+  ⚑ artifact text identical across modes
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — Streaming is first-class in A2A: the card advertises capabilities.streaming=true and
+the client receives an SSE flow of task lifecycle events (submitted → working → artifact
+chunks → completed) instead of one blocking response.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-longrunning   [brain=mock · stack=a2a · i=5/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-analyst up on :9106 (pid 1174688)
+
+▶ Act 1 — subscribe: watch the task work via SSE
+← SSE task
+← SSE status_update: working
+← SSE status_update: analysing… 25% (step 1/4)
+← SSE status_update: analysing… 50% (step 2/4)
+← SSE status_update: analysing… 75% (step 3/4)
+← SSE status_update: analysing… 100% (step 4/4)
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE status_update: completed
+  ⋅ wall time: 8.4s
+  ⋅ progress updates received: 6
+  ⋅ final task states: [1, 2, 2, 2, 2, 2, 3]
+  Deep Analyst: A2A (Agent2Agent, now a Linux Foundation project, spec 1.0) is an open
+                protocol for agent-to-agent communication: each agent advertises an Agent Card
+                (name, skills, endpoint), and peers exchange messages over HTTP JSON-R…
+
+▶ Act 2 — poll: return_immediately, then tasks/get
+← immediate return: task 8cc18081 state=1
+← tasks/get: state=working (1.0s)
+← tasks/get: state=completed (9.1s)
+  ⋅ states observed by polling: working → completed
+  Deep Analyst: (polled artifact) A2A (Agent2Agent, now a Linux Foundation project, spec 1.0)
+                is an open protocol for agent-to-agent communication: each agent advertises an
+                Agent Card (name, skills, endpoint), and peers exchange messa…
+
+▶ Act 3 — push: give the server a webhook; it calls back
+← WEBHOOK received terminal POST (after 8.5s)  13 pushes total
+  push payload: {"statusUpdate": {"taskId": "1651b518-5248-40d1-ad2a-31b7cc45c517",
+                "contextId": "5b7c8c34-ff37-40f2-a7cd-0143a0ecddbb", "status": {"state":
+                "TASK_STATE_COMPLETED", "timestamp": "2026-08-19T03:53:09.762728Z"}}}…
+  ⚑ same task object, three standard completion styles — none server-specific
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — Long-running work is a first-class protocol concept in A2A: the task has a lifecycle
+the caller can subscribe to (SSE status updates), poll (tasks/get against a task id), or be
+pushed about (server→client webhook on completion). None of these are server-private
+conventions — they are the same for every A2A agent. MCP's 2025-11-25 interim spec grew
+exactly this (tasks/get, tasks/cancel, poll_interval) and the 2026-07-28 spec removed it.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  mcp-routing   [brain=mock · stack=mcp · i=6/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ mcp-workers up on :9201 (pid 1174835)
+
+▶ Step 1 — discovery? No: list_tools is a function catalogue
+  ⋅ tools on ONE server: 8
+← tools/list → lab_ping  Identity marker used by health probes (proves this is OUR server).
+← tools/list → ask_research  Protocol Researcher: Factual Q&A about agent interoperability protocols: A2A, MCP, LangGra
+← tools/list → ask_math  Mathematician: Evaluates arithmetic expressions (add, subtract, multiply, divide, powers).
+← tools/list → ask_writer  Technical Writer: Writes paragraphs and summaries from facts or bullet points. (persona: T
+← tools/list → ask_pro  Debater PRO: Argues in favour of a motion for one debate round. (persona: Argues FOR the m
+← tools/list → ask_con  Debater CON: Argues against a motion for one debate round. (persona: Argues AGAINST the mo
+← tools/list → debate_turn  One debate turn for `side` ('pro' or 'con'); the server remembers the transcript for `
+← tools/list → slow_report  Simulates a long-running job by sleeping — for the longrunning demo.
+
+▶ Step 2 — the host brain routes each question to a tool
+user: What is 17*23+5?
+→ tools/call ask_math  What is 17*23+5?
+  ⋅ routing mode: fallback-router (mock brain (no tool-calling))
+host answer: 17*23+5 = 396
+user: Which layer does A2A operate at — tool extension or agent federation?
+→ tools/call ask_research  Which layer does A2A operate at — tool extension or agent federation?
+  ⋅ routing mode: fallback-router (mock brain (no tool-calling))
+host answer: A2A (Agent2Agent, now a Linux Foundation project, spec 1.0) is an open protocol
+             for agent-to-agent communication: each agent advertises an Agent Card (name,
+             skills, endpoint), and peers exchange messages over HTTP JSON-RPC with a task
+             lifecycle (submitted/working/completed), multi-turn contexts, and…
+user: Write a paragraph explaining MCP sampling.
+→ tools/call ask_writer  Write a paragraph explaining MCP sampling.
+→ tools/call ask_research  Write a paragraph explaining MCP sampling.
+  ⋅ routing mode: fallback-router (mock brain (no tool-calling))
+host answer: [mock:writer] In practice, MCP sampling looks less like magic and more like good
+             plumbing. Teams start with one capable agent, then add a second, and suddenly the
+             question of who talks to whom — and in what format — becomes real. That is the
+             seam such a system addresses: agree on the contract, keep …
+  ⚑ host-side brain routed every question; servers stayed stateless functions
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — MCP has no agent-to-agent anything: our five 'agents' are five functions on one
+server, listed by list_tools like any other tool. The host LLM is the only brain and the only
+router; workers have no identity on the wire, no history, and no way to initiate anything.
+Perfect for agent→tool; nothing here is agent→agent.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  mcp-debate-failure   [brain=mock · stack=mcp · i=7/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ mcp-workers on :9201 already healthy — reusing
+
+▶ Part (a) — host-mediated ping-pong (the only way to get turns)
+→ tools/call ask_pro  motion + opponent=''
+  PRO r1: [mock:pro r1] Standards beat ad-hoc glue: a published contract means teams can swap
+          implementations without re-plumbing..  (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.')
+→ tools/call ask_con  motion + opponent='[mock:pro r1] Standards beat ad-hoc glue'
+  CON r1: [mock:con r1] Most teams have three agents in one repo; a federation protocol is
+          bureaucracy for a party of one..  (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.\n')
+→ tools/call ask_pro  motion + opponent='[mock:con r1] Most teams have three agen'
+  PRO r2: [mock:pro r1] Standards beat ad-hoc glue: a published contract means teams can swap
+          implementations without re-plumbing..  (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.\n')
+→ tools/call ask_con  motion + opponent='[mock:pro r1] Standards beat ad-hoc glue'
+  CON r2: [mock:con r1] Most teams have three agents in one repo; a federation protocol is
+          bureaucracy for a party of one..  (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.\n')
+→ tools/call ask_pro  motion + opponent='[mock:con r1] Most teams have three agen'
+  PRO r3: [mock:pro r1] Standards beat ad-hoc glue: a published contract means teams can swap
+          implementations without re-plumbing..  (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.\n')
+→ tools/call ask_con  motion + opponent='[mock:pro r1] Standards beat ad-hoc glue'
+  CON r3: [mock:con r1] Most teams have three agents in one repo; a federation protocol is
+          bureaucracy for a party of one..  (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.\n')
+  ⚑ the debaters never saw each other — the client passed their words as string parameters
+
+▶ Part (b) — server-internal monologue (one opaque RPC)
+→ tools/call debate  motion, rounds=3
+ONE call →: [mock:writer] In practice, said: [mock:con r1] Most teams have three agents in one
+            repo looks less like magic and more like good plumbing. Teams start with one
+            capable agent, then add a second, and suddenly the question of who talks to whom —
+            and in what format — becomes real. That is the seam such a system addresses: agree
+            on the contract, keep the internals opaque, and let each side evolve behin…
+  ⚑ wire view: a single request/response. Any 'debate' happened inside one function call.
+
+▶ Part (c) — the DIY session: server-held state keyed by a client-supplied id
+  ⚑ nothing in MCP defines this — the server invents the scheme (session_id + shared transcript)
+→ tools/call debate_turn side=pro session=diy-session-c  motion only — no history sent
+  PRO r1: [mock:pro r1] Standards beat ad-hoc glue: a published contract means teams can swap
+          implementations without re-plumbing..  (motion: 'Motion: Agent protocols are over-
+          engineered for most teams.')
+→ tools/call debate_turn side=con session=diy-session-c  motion only — no history sent
+  CON r1: [mock:con r2] Every protocol hop is a serialisation boundary — you trade shared-
+          memory speed for JSON on localhost..  (motion: 'Your opponent argued: [mock:pro r1]
+          Standards beat ad-hoc gl')
+→ tools/call debate_turn side=pro session=diy-session-c  motion only — no history sent
+  PRO r2: [mock:pro r2] Discovery pays for itself: capability manifests let orchestrators find
+          the right agent at runtime instead of hardcoding endpoints..  (motion: 'Your
+          opponent argued: [mock:con r2] Every p
+→ tools/call debate_turn side=con session=diy-session-c  motion only — no history sent
+  CON r2: [mock:con r3] The hard part of multi-agent systems is context and errors, not
+          transport; none of these specs solve that..  (motion: 'Your opponent argued:
+          [mock:pro r2] Discovery pays for itsel')
+→ tools/call debate_turn side=pro session=diy-session-c  motion only — no history sent
+  PRO r3: [mock:pro r3] Auditability: task lifecycles and message boundaries give ops teams
+          something to trace when (not if) agents misbehave..  (motion: 'Your opponent argued:
+          [mock:con r3] The hard part of mu
+→ tools/call debate_turn side=con session=diy-session-c  motion only — no history sent
+  CON r3: [mock:con r3] The hard part of multi-agent systems is context and errors, not
+          transport; none of these specs solve that..  (motion: 'Your opponent argued:
+          [mock:pro r3] Auditability: task lifec')
+  ⚑ it works — the server alone tracked the debate while the client sent only an opaque id. But: the scheme is THIS server's invention (no client can rely on it), and the host had to carry the id across calls. In A2A, context_id is protocol — any client, any server.
+  ⚑ (a) works only via host mediation
+  ⚑ (b) works only by hiding the debate inside a tool
+  ⚑ (c) works with a DIY session — but it's a per-server convention, not protocol
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — MCP's request/response shape forces one of two failure modes for multi-agent
+conversation: (a) host-driven ping-pong where the client threads opponent text through
+parameters by hand, or (b) a server-internal monologue compressed into one opaque tool call. A
+DIY session (c) — server-held state keyed by a client-supplied id — does restore server-side
+memory, but as this server's private convention, not as protocol: nothing standard tells any
+client it exists.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  mcp-sampling   [brain=mock · stack=mcp · i=8/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ mcp-edge up on :9202 (pid 1174859)
+
+▶ Act 1 — sampling over streamable HTTP (2026-07-28, stateless)
+→ tools/call summarize_with_client_llm
+transport: REFUSED: Cannot send 'sampling/createMessage': this transport context has no back-
+           channel for server-initiated requests.
+  ⚑ stateless HTTP has no back-channel — server-initiated requests cannot exist here
+
+▶ Act 2+3 — sampling + elicitation over stdio (session transport)
+← sampling/createMessage → CLIENT (inverted!)  Summarise in one sentence: Model Context Protocol connects LLM applications to
+→ client answers the server's LLM request  [mock:writer] In practice, a server looks less like magic and more like good plu
+sampling tool result: CLIENT-LLM SUMMARY: [SDK deprecation warning: The sampling capability is
+                      deprecated as of 2026-07-28 (SEP-2577).] [mock:writer] In practice, a
+                      server looks less like magic and more like good plumbing. Teams start
+                      with one capable agent, then add a second, and suddenly the question of
+                      who talks to whom — and in what format — becomes real. That is the seam
+                      such a system addresses: agree on the contract, keep the internals
+                      opaque, and let each side evolve behind a stable interface.
+← elicitation → CLIENT HUMAN  To personalise the report on 'protocol adoption', please provide your preference
+elicitation tool result: ELICIT result: accept — tone='dry', max_words=120. A structured
+                         answer produced by the human, mid-tool, over the wire.
+  ⚑ streamable HTTP (2026-07-28): no back-channel — refused by design
+  ⚑ stdio modern mode: also refused; only mode='legacy' carries a back-channel
+  ⚑ sampling works in legacy mode but is deprecated per 2026-07-28 (SEP-2577)
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — MCP CAN invert control — a server borrowing the client's LLM (sampling) or asking its
+human (elicitation) — but the 2026-07-28 revision's stateless HTTP transport ships WITHOUT a
+back-channel (act 1 fails by design), and sampling is deprecated (SEP-2577) even where it
+still works (act 2, stdio). This is a client-host dependency relationship on life support —
+not peer federation.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  mcp-longrunning   [brain=mock · stack=mcp · i=9/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ mcp-workers on :9201 already healthy — reusing
+
+▶ One long tool call, one blocked request
+→ tools/call slow_report  seconds=5
+← single response after 5.0s  report ready after 5s — but note: the HTTP request was BLOCKED the whole time
+  ⋅ request held open for: 5.0s
+  ⋅ progress updates during the call: 0 on this transport
+  ⋅ tasks/get to poll instead: removed in 2026-07-28 (was 2025-11-25)
+  ⋅ push on completion: not part of the protocol
+  ⚑ if the caller times out or crashes, the work is orphaned: nothing standard lets you re-attach, poll, or cancel — the host must invent all of it
+  ⚑ no task object, no subscription, no polling, no push — by design
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — In current MCP, long-running work has no protocol representation: the call blocks
+until the tool returns. The interim 2025-11-25 tasks subsystem (tasks/get, tasks/cancel,
+poll_interval) was removed by 2026-07-28. Anything async is a per-server convention — the DIY-
+session story again — while A2A ships subscribe/poll/push as standard task semantics.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  lg-routing   [brain=mock · stack=lg · i=10/13]
+══════════════════════════════════════════════════════════════════════════════
+
+▶ One process, one state object, zero network
+  ⋅ transport: none — in-memory graph edges
+  ⋅ discovery: none — python imports
+user: What is 17*23+5?
+← handoff → active_agent=math
+→ in-process tool call transfer_to_math (no wire)
+→ in-process tool call transfer_to_math (no wire)
+  math (final): 17*23+5 = 396
+user: Which layer does A2A operate at — tool extension or agent federation?
+  None (final): A2A (Agent2Agent, now a Linux Foundation project, spec 1.0) is an open
+                protocol for agent-to-agent communication: each agent advertises an Agent Card
+                (name, skills, endpoint), and peers exchange messages over HTTP JSON-RPC with
+                a task lifecycle (submitted/working/completed), multi-turn contexts, and
+user: Write a paragraph explaining MCP sampling.
+← handoff → active_agent=writer
+→ in-process tool call transfer_to_writer (no wire)
+→ in-process tool call transfer_to_writer (no wire)
+  writer (final): [mock:writer] In practice, MCP sampling looks less like magic and more like
+                  good plumbing. Teams start with one capable agent, then add a second, and
+                  suddenly the question of who talks to whom — and in what format — becomes
+                  real. That is the seam such a system addresses: agree on the contract, keep
+  ⚑ expected research, swarm landed on None
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — In-process handoff is trivial: agents share one state object, a handoff is just a tool
+call returning a graph command, and 'routing' costs a dict lookup. Nothing is discovered,
+encoded, or negotiated — which is exactly why this is an orchestration framework, not an
+interop protocol.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  lg-supervisor   [brain=mock · stack=lg · i=11/13]
+══════════════════════════════════════════════════════════════════════════════
+
+▶ Supervisor plan → worker nodes → synthesis (all in-process)
+→ supervisor → transfer_to_math (graph edge, no wire)
+← worker transfer_to_math returned  Successfully transferred to math
+supervisor → user: 12*12 = 144
+→ supervisor → transfer_back_to_supervisor (graph edge, no wire)
+← worker transfer_back_to_supervisor returned  Successfully transferred back to supervisor
+→ supervisor → transfer_to_writer (graph edge, no wire)
+← worker transfer_to_writer returned  Successfully transferred to writer
+supervisor → user: [mock:writer] In practice, the number 144 looks less like magic and more
+                   like good plumbing. Teams start with one capable agent, then add a second,
+                   and suddenly the question of who talks to whom — and in what format —
+                   becomes real. That is the seam why the result is famous addresses: agree on
+                   the contract, keep the internals opaque, and let each side evolve behind a
+                   stable interface.
+→ supervisor → transfer_back_to_supervisor (graph edge, no wire)
+← worker transfer_back_to_supervisor returned  Successfully transferred back to supervisor
+supervisor → user: [mock:supervisor] Delegation complete — 2 specialist(s) consulted.
+                   Consolidated answer: 12*12 = 144; [mock:writer] In practice, the number 144
+                   looks less like magic and mo. Original request satisfied end-to-end.
+
+▶ Aftermath — state is a plain Python object
+  ⋅ messages in shared state: 12
+  ⋅ network round-trips: 0
+  ⋅ serialisation: none
+  ⋅ HumanMessage: Compute 12*12, then write one sentence about why the result 
+  ⋅ AIMessage: 
+  ⋅ ToolMessage: Successfully transferred to math
+  ⋅ AIMessage: 12*12 = 144
+  ⋅ AIMessage: Transferring back to supervisor
+  ⋅ ToolMessage: Successfully transferred back to supervisor
+  ⋅ AIMessage: 
+  ⋅ ToolMessage: Successfully transferred to writer
+  ⋅ AIMessage: [mock:writer] In practice, the number 144 looks less like ma
+  ⋅ AIMessage: Transferring back to supervisor
+  ⋅ ToolMessage: Successfully transferred back to supervisor
+  ⋅ AIMessage: [mock:supervisor] Delegation complete — 2 specialist(s) cons
+  ⚑ inspectable shared state is the superpower; interop is the missing feature
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — Supervisor delegation in LangGraph is a node calling worker nodes over shared state:
+zero wire overhead, full Python-object inspectability (we dump the state afterwards). The
+contrast with A2A demo 2 is the whole story — same pattern, different layer.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  lg-debate   [brain=mock · stack=lg · i=12/13]
+══════════════════════════════════════════════════════════════════════════════
+
+▶ 3 rounds of pro→con as graph edges (shared list, no messages)
+← graph edge → pro (state mutation)
+  PRO r1: [mock:pro r1] Standards beat ad-hoc glue: a published contract means teams can swap
+          implementations without re-plumbing..  (motion: 'Agent protocols are over-engineered
+          for most teams.')
+← graph edge → con (state mutation)
+  CON r1: [mock:con r2] Every protocol hop is a serialisation boundary — you trade shared-
+          memory speed for JSON on localhost..  (motion: 'Your opponent argued: [mock:pro r1]
+          Standards beat ad-hoc gl')
+← graph edge → pro (state mutation)
+  PRO r2: [mock:pro r2] Discovery pays for itself: capability manifests let orchestrators find
+          the right agent at runtime instead of hardcoding endpoints..  (motion: 'Your
+          opponent argued: [mock:con r2] Every protocol hop is a ')
+← graph edge → con (state mutation)
+  CON r2: [mock:con r3] The hard part of multi-agent systems is context and errors, not
+          transport; none of these specs solve that..  (motion: 'Your opponent argued:
+          [mock:pro r2] Discovery pays for itsel')
+← graph edge → pro (state mutation)
+  PRO r3: [mock:pro r3] Auditability: task lifecycles and message boundaries give ops teams
+          something to trace when (not if) agents misbehave..  (motion: 'Your opponent argued:
+          [mock:con r3] The hard part of multi-a')
+← graph edge → con (state mutation)
+  CON r3: [mock:con r3] The hard part of multi-agent systems is context and errors, not
+          transport; none of these specs solve that..  (motion: 'Your opponent argued:
+          [mock:pro r3] Auditability: task lifec')
+← graph edge → judge
+JUDGE: [mock:judge] Weighing three rounds each: PRO wins on interoperability and audit trail;
+       CON wins on honest scoping. Verdict: adopt A2A/MCP at service boundaries, keep
+       LangGraph inside the process. Motion ('[mock:con r3] The hard part of multi-agent
+       systems') — split decision, PRO on points.
+  ⚑ nodes mutated a shared dict — no protocol was used or needed
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — A debate in LangGraph is a cyclic graph over one state dict: pro→con→pro…→judge. No
+messages cross a boundary; there is no boundary. This is the cleanest demonstration that
+LangGraph solves orchestration, not communication.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  compose   [brain=mock · stack=compose · i=13/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-research on :9101 already healthy — reusing
+  ⚑ a2a-writer on :9103 already healthy — reusing
+  ⚑ mcp-workers on :9201 already healthy — reusing
+
+▶ One graph, three protocols
+  ⋅ orchestration: LangGraph supervisor (in-process)
+  ⋅ research + writing: A2A servers :9101/:9103 (agent↔agent)
+  ⋅ arithmetic: MCP server :9201 (agent→tool)
+user: Compute 12*12 first. Then ask the Protocol Researcher what the A2A protocol is. Finally,
+      ask the Technical Writer to write one sentence that combines the number and the A2A
+      definition.
+  ⚑ supervisor delegates; each worker's tool crosses a real protocol boundary:
+      → MCP tools/call ask_math (: 9201)  Compute 12*12 first. Then ask the Protocol Researcher what the A2A pro
+      ← MCP result ← ask_math  12*12 = 144
+      → A2A message/send → Protocol Researcher (: 9101)  Compute 12*12 first. Then ask the Protocol Researcher what the A2A pro
+      ← A2A reply ← Protocol Researcher  A2A (Agent2Agent, now a Linux Foundation project, spec 1.0) is an open
+      → A2A message/send → Technical Writer (: 9103)  Compute 12*12 first. Then ask the Protocol Researcher what the A2A pro
+      ← A2A reply ← Technical Writer  [mock:writer] In practice, the number 144 looks less like magic and mo
+    → MCP: ask_mcp_math  {'question': 'Compute 12*12 first. Then ask the Protocol Researcher wh
+    ← result ← ask_mcp_math  12*12 = 144
+    → A2A: ask_a2a_research  {'question': 'Compute 12*12 first. Then ask the Protocol Researcher wh
+    ← result ← ask_a2a_research  A2A (Agent2Agent, now a Linux Foundation project, spec 1.0) is an open
+    → A2A: ask_a2a_writer  {'question': 'Compute 12*12 first. Then ask the Protocol Researcher wh
+    ← result ← ask_a2a_writer  [mock:writer] In practice, the number 144 looks less like magic and mo
+
+▶ Synthesis
+supervisor → user: [mock:supervisor] Delegation complete — 14 specialist(s) consulted.
+                   Consolidated answer: 12*12 = 144; A2A (Agent2Agent, now a Linux Foundation
+                   project,; spec 1.0) is an open protocol for; agent-to-agent communication:
+                   each agent advertises an Agent; Card (name, skills, endpoint), and peers
+                   exchange; messages over HTTP JSON-RPC with a task; lifecycle
+                   (submitted/working/completed), multi-turn contex
+  ⚑ LangGraph chose the plan; A2A/MCP carried the work across process boundaries
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — The three stacks are layers, not competitors: LangGraph orchestrates the plan (in-
+process graph), A2A carries agent-to-agent delegation (autonomous server-side agents with
+cards and task state), MCP extends the orchestrator with tools. Interoperability is exactly
+the seam where LangGraph alone cannot help — and where A2A/MCP slot in cleanly.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  SUMMARY   [brain=mock · total=50s]
+══════════════════════════════════════════════════════════════════════════════
+  ✔ a2a-routing             4.0s   resolved card Protocol Researcher
+  ✔ a2a-supervisor          1.6s   outer_round_trips=1
+  ✔ a2a-debate              5.0s   r1: pro_states=[3] con_states=[3] ctx_kept=True
+  ✔ a2a-streaming           1.0s   non_streaming_events=1
+  ✔ a2a-longrunning        28.1s   subscribe_updates=6
+  ✔ mcp-routing             1.6s   tools_listed=8
+  ✔ mcp-debate-failure      0.0s   r1: client-mediated, 2 tool calls, state threaded by HOST
+  ✔ mcp-sampling            1.8s   http_sampling=refused_by_design
+  ✔ mcp-longrunning         5.0s   blocked_seconds=5.0
+  ✔ lg-routing              0.0s   q→math
+  ✔ lg-supervisor           0.0s   workers_delegated=true
+  ✔ lg-debate               0.0s   rounds=3
+  ✔ compose                 1.0s   a2a_hops=2
+
+  ⋅ demos: 13/13 ok

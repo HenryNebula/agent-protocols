@@ -1,0 +1,45 @@
+
+══════════════════════════════════════════════════════════════════════════════
+  compose   [brain=openai:qwen3.5-4b · stack=compose]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-research up on :9101 (pid 1139294)
+  ⚑ a2a-writer up on :9103 (pid 1139304)
+  ⚑ mcp-workers up on :9201 (pid 1139307)
+
+▶ One graph, three protocols
+  ⋅ orchestration: LangGraph supervisor (in-process)
+  ⋅ research + writing: A2A servers :9101/:9103 (agent↔agent)
+  ⋅ arithmetic: MCP server :9201 (agent→tool)
+user: Compute 12*12 first. Then ask the Protocol Researcher what the A2A protocol is. Finally,
+      ask the Technical Writer to write one sentence that combines the number and the A2A
+      definition.
+  ⚑ supervisor delegates; each worker's tool crosses a real protocol boundary:
+      → MCP tools/call ask_math (: 9201)  Compute 12*12.
+      ← MCP result ← ask_math  To compute $12 \times 12$, we can use the distributive property or sta
+      → A2A message/send → Protocol Researcher (: 9101)  What is the A2A protocol?
+      ← A2A reply ← Protocol Researcher  The **A2A Protocol** stands for **Agent-to-Agent**. It is a standardiz
+      → A2A message/send → Technical Writer (: 9103)  Write one sentence that combines the number 144 and the definition of
+      ← A2A reply ← Technical Writer  The number 144 represents the specific identifier for the A2A protocol
+    → MCP: ask_mcp_math  {'question': 'Compute 12*12.'}
+    ← result ← ask_mcp_math  To compute $12 \times 12$, we can use the distributive property or sta
+    → A2A: ask_a2a_research  {'question': 'What is the A2A protocol?'}
+    ← result ← ask_a2a_research  The **A2A Protocol** stands for **Agent-to-Agent**. It is a standardiz
+    → A2A: ask_a2a_writer  {'question': 'Write one sentence that combines the number 144 and the
+    ← result ← ask_a2a_writer  The number 144 represents the specific identifier for the A2A protocol
+
+▶ Synthesis
+supervisor → user: Here is the final response combining all subtasks:  1.  **Arithmetic:** $12
+                   \times 12 = 144$. 2.  **Protocol Research:** The A2A protocol stands for
+                   Agent-to-Agent; it is a standardized communication protocol designed to
+                   enable interoperability between AI agents by defining common schemas for
+                   messages, capabilities, and state management. 3.  **Combined Sentence:**
+                   The number 144 represents the spe
+  ⋅ result: OK
+  ⚑ LangGraph chose the plan; A2A/MCP carried the work across process boundaries
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — The three stacks are layers, not competitors: LangGraph orchestrates the plan (in-
+process graph), A2A carries agent-to-agent delegation (autonomous server-side agents with
+cards and task state), MCP extends the orchestrator with tools. Interoperability is exactly
+the seam where LangGraph alone cannot help — and where A2A/MCP slot in cleanly.
+──────────────────────────────────────────────────────────────────────────────

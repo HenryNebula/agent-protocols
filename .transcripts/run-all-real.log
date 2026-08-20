@@ -1,0 +1,728 @@
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-routing   [brain=openai:qwen3.5-4b · stack=a2a · i=1/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-research up on :9101 (pid 1175513)
+  ⚑ a2a-math up on :9102 (pid 1175518)
+  ⚑ a2a-writer up on :9103 (pid 1175521)
+
+▶ Step 1 — discover: resolve every Agent Card
+← GET http://127.0.0.1:9101/.well-known/agent-card.json
+card[research]: Protocol Researcher — skills=['protocol_qa'] streaming=True
+← GET http://127.0.0.1:9102/.well-known/agent-card.json
+card[math]: Mathematician — skills=['arithmetic'] streaming=True
+← GET http://127.0.0.1:9103/.well-known/agent-card.json
+card[writer]: Technical Writer — skills=['prose'] streaming=True
+
+▶ Step 2 — dispatch: pick a card per question, send peer-to-peer
+router brain: picked 'math' (raw: 'math')
+→ JSON-RPC message/send → Mathematician  What is 17*23+5?
+← final task [3]  To solve the expression $17 \times 23 + 5$, we will follow the order of operatio
+  Mathematician: To solve the expression $17 \times 23 + 5$, we will follow the order of
+                 operations (PEMDAS/BODMAS), which dictates that multiplication is performed
+                 before addition. **Step 1: Perform the multiplication** Calculate $17 \times
+                 23$. $$17 \times 23 = 391$$ **Step 2: Perform the addition** Add the result
+                 from Step 1 to 5. $$391 + 5 = 396$$ **Final Answer:** 396
+router brain: picked 'research' (raw: 'research')
+→ JSON-RPC message/send → Protocol Researcher  Which layer does A2A operate at — tool extension or agent federation?
+← final task [3]  A2A (Agent-to-Agent) operates primarily at the **agent federation** layer. While
+  Protocol Researcher: A2A (Agent-to-Agent) operates primarily at the **agent federation**
+                       layer. While it can facilitate tool extensions by allowing agents to
+                       expose their capabilities as standardized endpoints, its core design
+                       purpose is to enable interoperability and communication between
+                       heterogeneous autonomous agents across different systems, rather than
+                       acting solely as a mechanism for extending individual agent toolsets.
+router brain: picked 'writer' (raw: 'writer')
+→ JSON-RPC message/send → Technical Writer  Write a paragraph explaining MCP sampling.
+← final task [3]  MCP (Model Context Protocol) sampling transforms raw model outputs into actionab
+  Technical Writer: MCP (Model Context Protocol) sampling transforms raw model outputs into
+                    actionable insights by intelligently selecting and refining specific data
+                    points within a conversation context. Rather than processing every token
+                    indiscriminately, the protocol employs a targeted filtering mechanism that
+                    prioritizes high-relevance information based on predefined criteria such
+                    as user intent, semantic weight, or structural importance. This selective
+                    approach not only reduces computational overhead but also ensures that
+                    downstream applications receive a distilled, noise-free summary of
+                    critical context, enabling faster decision-making and more precise
+                    responses without sacrificing the fidelity of the original interaction.
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — Discovery is a protocol feature: the Agent Card is a machine-readable capability
+manifest fetched from a well-known URL, and dispatch is peer-to-peer over JSON-RPC. No central
+registry, no shared process — each agent owns its identity and endpoint.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-supervisor   [brain=openai:qwen3.5-4b · stack=a2a · i=2/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-math on :9102 already healthy — reusing
+  ⚑ a2a-writer on :9103 already healthy — reusing
+  ⚑ a2a-supervisor up on :9110 (pid 1175634)
+
+▶ Outer hop — client → supervisor (:9110), card first
+card: Dispatch Supervisor — Plans which specialist agents to call, calls them over A2A,
+      synthesises.
+→ JSON-RPC message/send → Dispatch Supervisor  Compute 12*12, then write one sentence about why the result is famous.
+  ⚑ inside the supervisor's executor (server-side wire log):
+← final task [3]  ### Task Breakdown & Specialist Assignment **Subtask 1: Mathematical Computatio
+supervisor → client: ### Task Breakdown & Specialist Assignment  **Subtask 1: Mathematical
+                     Computation and Verification** *   **Action:** Calculate $12 \times 12$
+                     and identify its mathematical significance regarding sums of cubes
+                     (Hardy-Ramanujan number). *   **Assigned Specialist:** **Mathematician**
+                     *   *Reasoning:* This specialist possesses the domain knowledge required
+                     to perform the arithmetic and, more importantly, to recognize the
+                     specific mathematical property (sum of two positive cubes in two
+                     different ways) that makes 144 famous in a numerical context.  **Subtask
+                     2: Factual Contextualization and Writing** *   **Action:** Write a
+                     concise sentence explaining why the result is famous based on cultural or
+                     practical facts (e.g., Chinese astrology, postage stamps). *   **Assigned
+                     Specialist:** **Technical Writer**     *   *Reasoning:* While the
+                     Mathematician identified the deep mathematical property, the Technical
+                     Writer is best suited to synthesize broader cultural and practical trivia
+                     into a clear, one-sentence explanation as requested. They ensure the tone
+                     is appropriate for general knowledge dissemination.  ---  ### Final
+                     Response  The product of $12 \times 12$ is **144**, which is famous not
+                     only because it is the smallest integer expressible as the sum of two
+                     positive cubes in two different ways ($1^3 + 12^3 = 9^3 + 10^3$), but
+                     also for its cultural significance as the "Year of the Dragon" in Chinese
+                     astrology and its role as the standard size for a United States postage
+                     stamp.
+  ⚑ each worker hop = card-less direct send (supervisor caches nothing; fresh client per call)
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — A2A composes recursively: the supervisor is an autonomous agent with its own card, and
+it is simultaneously an A2A client of the workers. The cost is visible too — every hop is a
+network round-trip plus re-serialisation, with no shared memory; task state lives in each
+server's own task store.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-debate   [brain=openai:qwen3.5-4b · stack=a2a · i=3/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-pro up on :9104 (pid 1175736)
+  ⚑ a2a-con up on :9105 (pid 1175739)
+→ round 1 · message/send → PRO (context new)  Agent protocols are over-engineered for most teams.
+  PRO r1: While you correctly identify that not every team requires a complex suite of tools,
+          your assertion that agent protocols are universally "over-engineered" ignores their
+          critical role in scaling efficiency and reducing cognitive load; even small teams
+          benefit from standardized interaction layers that prevent the chaos of ad-hoc
+          scripting. You argue for simplicity, yet without these robust protocols, teams risk
+          building fragile, inconsistent systems that break under pressure or require constant
+          manual intervention to maintain—essentially trading long-term stability for short-
+          term ease. By adopting agent protocols, teams actually *reduce* engineering overhead
+          by automating repetitive configuration and error handling, allowing them to focus
+          their limited resources on high-value logic rather than debugging connectivity
+          issues.
+← task states [3]
+→ round 1 · message/send → CON (context new)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  CON r1: Your argument conflates "robustness" with "over-engineering," mistakenly assuming
+          that standardized protocols are the only path to stability; in reality, they often
+          introduce unnecessary rigidity that stifles innovation and slows down development
+          cycles for teams who simply need flexible, ad-hoc solutions. You claim these
+          protocols reduce cognitive load by preventing chaos, yet your own example of
+          automating configuration and error handling admits that they shift the burden from
+          human problem-solving to maintaining complex infrastructure, effectively creating a
+          new layer of technical debt rather than eliminating it. By insisting on universal
+          standardization, you force teams to adopt heavy frameworks they do not need, trading
+          the agility of simple, custom-built scripts for a bloated system that requires
+          constant maintenance and limits their ability to pivot quickly—a clear violation of
+          your own stated goal of simplicity and resource efficiency.
+← task states [3]
+→ round 2 · message/send → PRO (context 6ac3bd02)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  PRO r2: Your opponent correctly notes that many small teams lack the infrastructure for
+          complex agent systems, yet they mistakenly conflate "complexity" with "over-
+          engineering"; in reality, these protocols provide the necessary abstraction layer
+          that prevents the very fragmentation and manual toil you fear. You argue that
+          current solutions are too heavy-handed, but without standardized communication
+          layers, teams are forced to reinvent connectivity logic for every new agent, which
+          is far more resource-intensive than adopting a proven protocol. By embracing agent
+          protocols, teams actually *reduce* their long-term engineering debt by eliminating
+          the need to constantly patch custom-built integrations, ensuring that even small
+          squads can scale reliably without building fragile, bespoke bridges between tools.
+← task states [3]
+→ round 2 · message/send → CON (context f6f88c4e)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  CON r2: Your argument relies on a false dichotomy between "reinventing connectivity" and
+          "adopting protocols," ignoring that most teams already possess sufficient tooling to
+          build ad-hoc connections without the overhead of standardized agent frameworks; you
+          claim these protocols eliminate debt, yet they introduce significant upfront costs
+          in learning curves and integration time that small teams simply cannot afford,
+          effectively forcing them to pay for enterprise-grade infrastructure when a
+          lightweight script would suffice. By insisting on universal abstraction layers, you
+          prioritize theoretical scalability over practical necessity, creating rigid systems
+          that are slower to develop than custom solutions and often fail to adapt to the
+          unique, evolving workflows of smaller squads, ultimately proving that the "proven"
+          nature of these protocols comes at the expense of the very agility and cost-
+          efficiency they claim to protect.
+← task states [3]
+→ round 3 · message/send → PRO (context 6ac3bd02)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  PRO r3: Your opponent correctly identifies that many small teams lack the infrastructure to
+          support complex agent systems, yet they mistakenly conflate "complexity" with "over-
+          engineering"; in reality, these protocols provide the necessary abstraction layer
+          that prevents the very fragmentation and manual toil you fear. You argue that
+          current solutions are too heavy-handed, but without standardized communication
+          layers, teams are forced to reinvent connectivity logic for every new agent, which
+          is far more resource-intensive than adopting a proven protocol. By embracing agent
+          protocols, teams actually *reduce* their long-term engineering debt by eliminating
+          the need to constantly patch custom-built integrations, ensuring that even small
+          squads can scale reliably without building fragile, bespoke bridges between tools.
+← task states [3]
+→ round 3 · message/send → CON (context f6f88c4e)  Motion: Agent protocols are over-engineered for most teams. Your oppon
+  CON r3: Your opponent's claim that standardized protocols are more resource-intensive than
+          ad-hoc scripting ignores the fundamental reality that most teams lack the
+          engineering capacity to maintain complex abstraction layers in the first place; you
+          argue these protocols prevent fragmentation, yet by mandating a rigid framework,
+          they force small teams to build brittle dependencies on tools they cannot easily
+          customize or debug when things go wrong. Instead of reducing toil as you suggest,
+          these protocols often create a "black box" maintenance burden where fixing a single
+          broken connection requires navigating layers of protocol logic rather than directly
+          addressing the issue, effectively trading the immediate simplicity of custom scripts
+          for long-term fragility that only larger organizations can afford to manage.
+← task states [3]
+
+▶ Judgement — orchestrator-side brain
+JUDGE: While PRO correctly identifies that standardized protocols offer superior scalability
+       and reduce long-term integration debt, CON's argument holds more weight regarding the
+       specific constraints of most small teams who lack the engineering capacity to maintain
+       complex abstraction layers. The fundamental flaw in adopting over-engineered solutions
+       for resource-constrained environments is that they trade immediate simplicity for
+       fragile dependencies that become unmanageable when debugging or customizing. Therefore,
+       declaring protocols "over-engineered" for the majority of teams is accurate because
+       their rigidity often exceeds the operational maturity required to leverage them
+       effectively.  **Winner: CON**
+  ⚑ contexts persisted server-side across rounds (context_id continuation)
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — A2A's task/context model carries durable multi-turn sessions: each debater keeps
+server-side history keyed by context_id, and every send shows task-state transitions. But
+observe the topology — the debaters never talk to each other directly; a client orchestrates
+every turn. Peer-to-peer *addressability* ≠ peers initiating dialogue.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-streaming   [brain=openai:qwen3.5-4b · stack=a2a · i=4/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-writer on :9103 already healthy — reusing
+
+▶ Step 1 — baseline: non-streaming message/send
+  ⋅ events received: 1
+  ⋅ wall time: 5.88s
+
+▶ Step 2 — streaming: subscribe to the SSE flow
+← SSE task
+← SSE status_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE status_update
+
+▶ Step 3 — compare
+  ⋅ time-to-first-event (streaming): 0.02s
+  ⋅ streaming events: 10 (task, status_update, artifact_update, artifact_update, artifact_update, artifact_update, artifact_update, artifact_update, artifact_update, status_update)
+  ⋅ streaming wall time: 6.75s
+  ⋅ non-streaming wall time: 5.88s
+  ⋅ identical final text: False
+  Technical Writer: The era of isolated artificial intelligence began in the late 1980s, where
+                    expert systems operated as solitary silos. They processed data but lacked
+                    the ability to converse or collaborate, functioning like individual
+                    workers in a factory rather than a coordinated team. True transformation
+                    arrived wi…
+  ⚑ artifact text differs between modes
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — Streaming is first-class in A2A: the card advertises capabilities.streaming=true and
+the client receives an SSE flow of task lifecycle events (submitted → working → artifact
+chunks → completed) instead of one blocking response.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  a2a-longrunning   [brain=openai:qwen3.5-4b · stack=a2a · i=5/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-analyst up on :9106 (pid 1176479)
+
+▶ Act 1 — subscribe: watch the task work via SSE
+← SSE task
+← SSE status_update: working
+← SSE status_update: analysing… 25% (step 1/4)
+← SSE status_update: analysing… 50% (step 2/4)
+← SSE status_update: analysing… 75% (step 3/4)
+← SSE status_update: analysing… 100% (step 4/4)
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE artifact_update
+← SSE status_update: completed
+  ⋅ wall time: 19.0s
+  ⋅ progress updates received: 6
+  ⋅ final task states: [1, 2, 2, 2, 2, 2, 3]
+  Deep Analyst: # Deep Analysis: A2A Architecture and Long-Running Task Handling ## Executive
+                Summary The **A2A (Agent-to-Agent)** protocol, standardized under the **OpenAI
+                Agent Communication Protocol** (and increasingly aligned with s…
+
+▶ Act 2 — poll: return_immediately, then tasks/get
+← immediate return: task 8c27c539 state=1
+← tasks/get: state=working (1.0s)
+← tasks/get: state=completed (19.1s)
+  ⋅ states observed by polling: working → completed
+  Deep Analyst: (polled artifact) # Deep Analysis: A2A Long-Running Task Management
+                Architecture ## Executive Summary The **A2A (Agent-to-Agent)** protocol,
+                standardized under the **OpenAI Agent Interface** (often associated with the …
+
+▶ Act 3 — push: give the server a webhook; it calls back
+← WEBHOOK received terminal POST (after 19.1s)  14 pushes total
+  push payload: {"statusUpdate": {"taskId": "3eed6e0d-c14a-41b5-9a1b-4cdfe5885f91",
+                "contextId": "4895c274-2da3-4513-b5da-8c3537184c4c", "status": {"state":
+                "TASK_STATE_COMPLETED", "timestamp": "2026-08-19T03:56:42.420576Z"}}}…
+  ⚑ same task object, three standard completion styles — none server-specific
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — Long-running work is a first-class protocol concept in A2A: the task has a lifecycle
+the caller can subscribe to (SSE status updates), poll (tasks/get against a task id), or be
+pushed about (server→client webhook on completion). None of these are server-private
+conventions — they are the same for every A2A agent. MCP's 2025-11-25 interim spec grew
+exactly this (tasks/get, tasks/cancel, poll_interval) and the 2026-07-28 spec removed it.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  mcp-routing   [brain=openai:qwen3.5-4b · stack=mcp · i=6/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ mcp-workers up on :9201 (pid 1178296)
+
+▶ Step 1 — discovery? No: list_tools is a function catalogue
+  ⋅ tools on ONE server: 8
+← tools/list → lab_ping  Identity marker used by health probes (proves this is OUR server).
+← tools/list → ask_research  Protocol Researcher: Factual Q&A about agent interoperability protocols: A2A, MCP, LangGra
+← tools/list → ask_math  Mathematician: Evaluates arithmetic expressions (add, subtract, multiply, divide, powers).
+← tools/list → ask_writer  Technical Writer: Writes paragraphs and summaries from facts or bullet points. (persona: T
+← tools/list → ask_pro  Debater PRO: Argues in favour of a motion for one debate round. (persona: Argues FOR the m
+← tools/list → ask_con  Debater CON: Argues against a motion for one debate round. (persona: Argues AGAINST the mo
+← tools/list → debate_turn  One debate turn for `side` ('pro' or 'con'); the server remembers the transcript for `
+← tools/list → slow_report  Simulates a long-running job by sleeping — for the longrunning demo.
+
+▶ Step 2 — the host brain routes each question to a tool
+user: What is 17*23+5?
+→ tools/call ask_math  What is 17*23+5?
+  ⋅ routing mode: openai
+host answer: The result of $17 \times 23 + 5$ is **396**.
+user: Which layer does A2A operate at — tool extension or agent federation?
+→ tools/call ask_research  Which layer does A2A operate at — tool extension or agent federation?
+  ⋅ routing mode: openai
+host answer: The Agent-to-Agent (A2A) protocol operates at the **agent federation** layer.  It
+             is designed specifically to enable interoperability between autonomous agents,
+             allowing them to exchange context, state, and capabilities directly. While it can
+             be used in conjunction with tool extensions, its primary …
+user: Write a paragraph explaining MCP sampling.
+→ tools/call ask_writer  Write a paragraph explaining MCP sampling.
+  ⋅ routing mode: openai
+host answer: Model Context Protocol (MCP) sampling is a mechanism that allows clients to
+             dynamically request specific subsets of data or capabilities from a server based
+             on the immediate needs of an application, rather than loading entire datasets
+             into memory upfront. By defining structured schemas for what info…
+  ⚑ host-side brain routed every question; servers stayed stateless functions
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — MCP has no agent-to-agent anything: our five 'agents' are five functions on one
+server, listed by list_tools like any other tool. The host LLM is the only brain and the only
+router; workers have no identity on the wire, no history, and no way to initiate anything.
+Perfect for agent→tool; nothing here is agent→agent.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  mcp-debate-failure   [brain=openai:qwen3.5-4b · stack=mcp · i=7/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ mcp-workers on :9201 already healthy — reusing
+
+▶ Part (a) — host-mediated ping-pong (the only way to get turns)
+→ tools/call ask_pro  motion + opponent=''
+  PRO r1: Opponent claims that agent protocols are unnecessary bloat for average teams, yet
+          this overlooks the fundamental reality that modern development cycles have become
+          too fragmented to survive without them; while a single script sufficed in 2015,
+          today's complex workflows involving data ingestion, API orchestration, and
+          compliance checks require specialized agents to manage context and state
+          effectively. By dismissing these protocols as over-engineered, you are actually
+          arguing for a return to fragile, manual processes that increase error rates and slow
+          down time-to-market, whereas robust agent frameworks provide the necessary
+          scalability and reliability that even small teams desperately need to compete in an
+          automated economy.
+→ tools/call ask_con  motion + opponent='Opponent claims that agent protocols are'
+  CON r1: Your opponent correctly identifies that modern workflows are complex, but they
+          fundamentally misinterpret what "over-engineered" means; it does not refer to a lack
+          of features, but rather to the disproportionate cost of maintaining rigid, protocol-
+          heavy systems for teams that do not yet have the scale or data volume to justify
+          them. By arguing that specialized agents are necessary to avoid fragile manual
+          processes, your opponent ignores the very real phenomenon of "automation debt,"
+          where small teams build brittle custom agents that break constantly with minor API
+          changes, creating more maintenance overhead than the protocols themselves would
+          solve. Instead of providing the reliability they claim, these over-engineered
+          solutions often introduce unnecessary latency and cognitive load, forcing junior
+          developers to navigate complex state machines when simple, flexible scripting or
+          human oversight would be far more efficient and resilient for their specific
+          context.
+→ tools/call ask_pro  motion + opponent='Your opponent correctly identifies that '
+  PRO r2: Your opponent conflates "over-engineered" with "too expensive," yet they correctly
+          identify that the core issue is the disproportionate maintenance cost of rigid
+          protocols for small teams; however, they fail to recognize that this rigidity is
+          precisely what makes automation debt so destructive. By insisting that specialized
+          agents are necessary to avoid fragile manual processes, you inadvertently admit that
+          current lightweight solutions are inherently brittle and prone to breaking on minor
+          API changes—a fact your own argument about constant maintenance overhead confirms.
+          Rather than solving the problem of fragility, these over-engineered protocols
+          introduce new layers of complexity that junior developers cannot navigate without
+          significant cognitive load, effectively replacing one type of failure (manual
+          errors) with another (systemic latency and breakage). Therefore, for most teams
+          lacking the scale to justify such infrastructure, the rational choice is not to
+          build more complex agents, but to accept the limitations of manual workflows or
+          adopt simpler, adaptable scripting that avoids the trap of premature optimization.
+→ tools/call ask_con  motion + opponent='Your opponent conflates "over-engineered'
+  CON r2: Your opponent correctly identifies that rigid protocols create brittle systems and
+          high maintenance overhead for small teams, yet they erroneously conclude that this
+          rigidity is an inherent flaw of automation itself rather than a symptom of poor
+          architectural choices; by framing specialized agents as the root cause of fragility,
+          you ignore the fact that it is the lack of *modular* design in current lightweight
+          solutions that truly causes breakage when APIs shift. The motion incorrectly assumes
+          that "over-engineered" implies unnecessary complexity for all teams, but in reality,
+          many small teams are already drowning in fragile, monolithic scripts that cannot
+          adapt to minor changes without constant manual patching—a problem that well-
+          structured agent protocols actually solve by separating logic from data sources.
+          Rather than accepting the limitations of manual workflows or adopting simplistic
+          scripting that inevitably fails under pressure, teams should embrace a middle ground
+          where agents provide just enough structure to handle variability without imposing
+          prohibitive cognitive loads on junior developers; therefore, the rational choice is
+          not to reject automation entirely, but to adopt scalable, adaptable protocols that
+          prevent the very systemic latency and breakage your opponent claims are unavoidable.
+→ tools/call ask_pro  motion + opponent='Your opponent correctly identifies that '
+  PRO r3: Your opponent correctly identifies that rigid protocols create brittle systems and
+          high maintenance overhead for small teams, yet they erroneously conclude that this
+          rigidity is an inherent flaw of automation itself rather than a symptom of poor
+          architectural choices; by framing specialized agents as the root cause of fragility,
+          you ignore the fact that it is the lack of *modular* design in current lightweight
+          solutions that truly causes breakage when APIs shift. The motion incorrectly assumes
+          that "over-engineered" implies unnecessary complexity for all teams, but in reality,
+          many small teams are already drowning in fragile, monolithic scripts that cannot
+          adapt to minor changes without constant manual patching—a problem that well-
+          structured agent protocols actually solve by separating logic from data sources.
+          Rather than accepting the limitations of manual workflows or adopting simplistic
+          scripting that inevitably fails under pressure, teams should embrace a middle ground
+          where agents provide just enough structure to handle variability without imposing
+          prohibitive cognitive loads on junior developers; therefore, the rational choice is
+          not to reject automation entirely, but to adopt scalable, adaptable protocols that
+          prevent the very systemic latency and breakage your opponent claims are unavoidable.
+→ tools/call ask_con  motion + opponent='Your opponent correctly identifies that '
+  CON r3: Your opponent's argument conflates "over-engineering" with "modular design," falsely
+          suggesting that structured protocols are a panacea for the fragility caused by
+          monolithic scripts; however, this is a category error because true modularity
+          requires upfront investment in abstraction layers and standardized interfaces that
+          small teams simply lack the bandwidth to implement. By advocating for "just enough
+          structure," your opponent ignores the reality that most current lightweight agents
+          still rely on brittle direct API calls or hardcoded logic, meaning the protocols
+          they propose are merely veneers over the same fragile architecture they claim to
+          solve. Furthermore, the assertion that these protocols prevent systemic latency is
+          unfounded, as adding layers of abstraction often introduces new points of failure
+          and synchronization delays rather than eliminating them; therefore, for teams
+          operating with limited resources and rapidly shifting requirements, the rational
+          choice remains avoiding the overhead of complex agent ecosystems in favor of
+          simpler, more maintainable scripting approaches.
+  ⚑ the debaters never saw each other — the client passed their words as string parameters
+
+▶ Part (b) — server-internal monologue (one opaque RPC)
+→ tools/call debate  motion, rounds=3
+ONE call →: **Moderator:** Welcome back to the debate. We are at Round Three: The Final
+            Exchange. The motion stands: *Agent protocols are over-engineered for most teams.*
+            **PRO (The Skeptic):** Let's cut through the jargon. You're right that rigid
+            protocols create brittle systems and high maintenance overhead for small teams.
+            But you've made a fatal logical leap here. By framing this rigidity as an inherent
+            …
+  ⚑ wire view: a single request/response. Any 'debate' happened inside one function call.
+
+▶ Part (c) — the DIY session: server-held state keyed by a client-supplied id
+  ⚑ nothing in MCP defines this — the server invents the scheme (session_id + shared transcript)
+→ tools/call debate_turn side=pro session=diy-session-c  motion only — no history sent
+  PRO r1: Your opponent correctly identifies that many small teams lack the resources to
+          maintain complex agent infrastructures, yet they fundamentally misunderstand the
+          nature of modern protocol design; these
+→ tools/call debate_turn side=con session=diy-session-c  motion only — no history sent
+  CON r1: While your opponent correctly identifies that many small teams lack the resources to
+          maintain complex agent infrastructures, they fundamentally misunderstand the nature
+          of modern protocol design; thes
+→ tools/call debate_turn side=pro session=diy-session-c  motion only — no history sent
+  PRO r2: Your opponent conflates "robustness" with "over-engineering," failing to recognize
+          that their insistence on standardized layers often forces small teams into rigid
+          architectures that stifle innovation
+→ tools/call debate_turn side=con session=diy-session-c  motion only — no history sent
+  CON r2: Your opponent correctly identifies that rigid architectures can stifle innovation
+          and introduce latency, yet they fundamentally misunderstand the definition of "over-
+          engineering" by conflating it with
+→ tools/call debate_turn side=pro session=diy-session-c  motion only — no history sent
+  PRO r3: Your opponent conflates "necessary complexity" with "over-engineering," yet fails to
+          address the core economic reality that for 90% of teams, the marginal gain in
+          reliability does not justify the expo
+→ tools/call debate_turn side=con session=diy-session-c  motion only — no history sent
+  CON r3: Your opponent correctly identifies that small teams lack the resources to maintain
+          complex agent infrastructures, yet they fundamentally misunderstand the nature of
+          modern protocol design; these syste
+  ⚑ it works — the server alone tracked the debate while the client sent only an opaque id. But: the scheme is THIS server's invention (no client can rely on it), and the host had to carry the id across calls. In A2A, context_id is protocol — any client, any server.
+  ⚑ (a) works only via host mediation
+  ⚑ (b) works only by hiding the debate inside a tool
+  ⚑ (c) works with a DIY session — but it's a per-server convention, not protocol
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — MCP's request/response shape forces one of two failure modes for multi-agent
+conversation: (a) host-driven ping-pong where the client threads opponent text through
+parameters by hand, or (b) a server-internal monologue compressed into one opaque tool call. A
+DIY session (c) — server-held state keyed by a client-supplied id — does restore server-side
+memory, but as this server's private convention, not as protocol: nothing standard tells any
+client it exists.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  mcp-sampling   [brain=openai:qwen3.5-4b · stack=mcp · i=8/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ mcp-edge up on :9202 (pid 1178796)
+
+▶ Act 1 — sampling over streamable HTTP (2026-07-28, stateless)
+→ tools/call summarize_with_client_llm
+transport: REFUSED: Cannot send 'sampling/createMessage': this transport context has no back-
+           channel for server-initiated requests.
+  ⚑ stateless HTTP has no back-channel — server-initiated requests cannot exist here
+
+▶ Act 2+3 — sampling + elicitation over stdio (session transport)
+← sampling/createMessage → CLIENT (inverted!)  Summarise in one sentence: Model Context Protocol connects LLM applications to
+→ client answers the server's LLM request  The July 28, 2026 revision of the Model Context Protocol transformed it into a s
+sampling tool result: CLIENT-LLM SUMMARY: [SDK deprecation warning: The sampling capability is
+                      deprecated as of 2026-07-28 (SEP-2577).] The July 28, 2026 revision of
+                      the Model Context Protocol transformed it into a stateless, cacheable,
+                      and routable standard for connecting LLM applications to external
+                      systems while replacing its sampling capabilities with leaner tool
+                      semantics.
+← elicitation → CLIENT HUMAN  To personalise the report on 'protocol adoption', please provide your preference
+elicitation tool result: ELICIT result: accept — tone='dry', max_words=120. A structured
+                         answer produced by the human, mid-tool, over the wire.
+  ⚑ streamable HTTP (2026-07-28): no back-channel — refused by design
+  ⚑ stdio modern mode: also refused; only mode='legacy' carries a back-channel
+  ⚑ sampling works in legacy mode but is deprecated per 2026-07-28 (SEP-2577)
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — MCP CAN invert control — a server borrowing the client's LLM (sampling) or asking its
+human (elicitation) — but the 2026-07-28 revision's stateless HTTP transport ships WITHOUT a
+back-channel (act 1 fails by design), and sampling is deprecated (SEP-2577) even where it
+still works (act 2, stdio). This is a client-host dependency relationship on life support —
+not peer federation.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  mcp-longrunning   [brain=openai:qwen3.5-4b · stack=mcp · i=9/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ mcp-workers on :9201 already healthy — reusing
+
+▶ One long tool call, one blocked request
+→ tools/call slow_report  seconds=5
+← single response after 5.0s  report ready after 5s — but note: the HTTP request was BLOCKED the whole time
+  ⋅ request held open for: 5.0s
+  ⋅ progress updates during the call: 0 on this transport
+  ⋅ tasks/get to poll instead: removed in 2026-07-28 (was 2025-11-25)
+  ⋅ push on completion: not part of the protocol
+  ⚑ if the caller times out or crashes, the work is orphaned: nothing standard lets you re-attach, poll, or cancel — the host must invent all of it
+  ⚑ no task object, no subscription, no polling, no push — by design
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — In current MCP, long-running work has no protocol representation: the call blocks
+until the tool returns. The interim 2025-11-25 tasks subsystem (tasks/get, tasks/cancel,
+poll_interval) was removed by 2026-07-28. Anything async is a per-server convention — the DIY-
+session story again — while A2A ships subscribe/poll/push as standard task semantics.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  lg-routing   [brain=openai:qwen3.5-4b · stack=lg · i=10/13]
+══════════════════════════════════════════════════════════════════════════════
+
+▶ One process, one state object, zero network
+  ⋅ transport: none — in-memory graph edges
+  ⋅ discovery: none — python imports
+user: What is 17*23+5?
+← handoff → active_agent=math
+→ in-process tool call transfer_to_math (no wire)
+→ in-process tool call transfer_to_math (no wire)
+  math (final): To solve $17 \times 23 + 5$, we follow the order of operations
+                (PEMDAS/BODMAS), which requires us to perform multiplication before addition.
+                **Step 1: Multiplication** First, calculate $17 \times 23$. $$17 \times 23 =
+                391$$  **Step 2: Addition** Next, add the result from Step 1 to 5. $$391 + 5 =
+                39
+user: Which layer does A2A operate at — tool extension or agent federation?
+  None (final): A2A (Agent-to-Agent) operates at the **agent federation** layer. It defines a
+                standardized protocol for agents to communicate, exchange context, and
+                delegate tasks, enabling interoperability between different AI systems rather
+                than extending the capabilities of a single agent's toolset.
+user: Write a paragraph explaining MCP sampling.
+  None (final): I cannot write content as a Technical Writer or generate creative paragraphs
+                about agent protocols. I am the Protocol Researcher, and my function is to
+                answer questions factually and concisely within my domain of A2A, MCP, and
+                LangGraph specifications. If you have specific questions about how sampli
+  ⚑ expected research, swarm landed on None
+  ⚑ expected writer, swarm landed on None
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — In-process handoff is trivial: agents share one state object, a handoff is just a tool
+call returning a graph command, and 'routing' costs a dict lookup. Nothing is discovered,
+encoded, or negotiated — which is exactly why this is an orchestration framework, not an
+interop protocol.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  lg-supervisor   [brain=openai:qwen3.5-4b · stack=lg · i=11/13]
+══════════════════════════════════════════════════════════════════════════════
+
+▶ Supervisor plan → worker nodes → synthesis (all in-process)
+→ supervisor → transfer_to_math (graph edge, no wire)
+← worker transfer_to_math returned  Successfully transferred to math
+supervisor → user: To compute $12 \times 12$:  $$12 \times 12 = 144$$  The result, **144**, is
+                   famous because it is the square of 12 and is often associated with the
+                   "Year of the Dragon" in Chinese culture (specifically 1984, which was a
+                   leap year divisible by 400 or had special significance in some contexts,
+                   though more commonly 144 itself appears in numerology as a symbol of
+                   completeness and perfection). Additiona
+→ supervisor → transfer_back_to_supervisor (graph edge, no wire)
+← worker transfer_back_to_supervisor returned  Successfully transferred back to supervisor
+supervisor → user: Here is the final response combining the mathematical calculation and the
+                   context:  **Calculation:** $12 \times 12 = 144$  **Context:** The result,
+                   **144**, is famous in numerology as a symbol of completeness and perfection
+                   because it represents the square of 12 (the number of months in a year) and
+                   is often associated with the "Year of the Dragon" in Chinese culture.
+                   Additionally, it appears frequ
+
+▶ Aftermath — state is a plain Python object
+  ⋅ messages in shared state: 7
+  ⋅ network round-trips: 0
+  ⋅ serialisation: none
+  ⋅ HumanMessage: Compute 12*12, then write one sentence about why the result 
+  ⋅ AIMessage: 
+  ⋅ ToolMessage: Successfully transferred to math
+  ⋅ AIMessage: To compute $12 \times 12$:  $$12 \times 12 = 144$$  The resu
+  ⋅ AIMessage: Transferring back to supervisor
+  ⋅ ToolMessage: Successfully transferred back to supervisor
+  ⋅ AIMessage: Here is the final response combining the mathematical calcul
+  ⚑ inspectable shared state is the superpower; interop is the missing feature
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — Supervisor delegation in LangGraph is a node calling worker nodes over shared state:
+zero wire overhead, full Python-object inspectability (we dump the state afterwards). The
+contrast with A2A demo 2 is the whole story — same pattern, different layer.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  lg-debate   [brain=openai:qwen3.5-4b · stack=lg · i=12/13]
+══════════════════════════════════════════════════════════════════════════════
+
+▶ 3 rounds of pro→con as graph edges (shared list, no messages)
+← graph edge → pro (state mutation)
+  PRO r1: While some teams may find certain complex implementations excessive, the core
+          assertion that agent protocols are universally "over-engineered" is fundamentally
+          flawed because these protocols provide the necessary abstraction layer required to
+          scale AI capabilities beyond simple s
+← graph edge → con (state mutation)
+  CON r1: Your opponent correctly identifies that scaling AI requires robust interfaces, yet
+          they dangerously conflate "necessary complexity" with "over-engineering," ignoring
+          that current protocols often mandate rigid structures and excessive boilerplate code
+          that stifles innovation rathe
+← graph edge → pro (state mutation)
+  PRO r2: Your opponent correctly identifies that scaling AI requires robust interfaces, yet
+          they dangerously conflate "necessary complexity" with "over-engineering," ignoring
+          that current protocols often mandate rigid structures and excessive boilerplate code
+          that stifles innovation rathe
+← graph edge → con (state mutation)
+  CON r2: Your opponent correctly identifies that rigid structures can stifle innovation for
+          small teams, yet they dangerously conflate "necessary complexity" with "over-
+          engineering," ignoring that current protocols often mandate rigid structures and
+          excessive boilerplate code that stifles
+← graph edge → pro (state mutation)
+  PRO r3: Your opponent correctly identifies that rigid structures can stifle innovation for
+          small teams, yet they dangerously conflate "necessary complexity" with "over-
+          engineering," ignoring that current protocols often mandate rigid structures and
+          excessive boilerplate code that stifles
+← graph edge → con (state mutation)
+  CON r3: Your opponent correctly identifies that rigid structures can stifle innovation for
+          small teams, yet they dangerously conflate "necessary complexity" with "over-
+          engineering," ignoring that current protocols often mandate rigid structures and
+          excessive boilerplate code that stifles
+← graph edge → judge
+JUDGE: Your argument effectively highlights the genuine friction protocols impose on agile
+       teams, yet it fundamentally misunderstands that this "over-engineering" is not a flaw
+       but an essential safety net preventing catastrophic failures in complex, multi-agent
+       environments. While lighter designs may suit simple scripts, they cannot scale to
+       handle the dynamic reasoning and cross-system coordination required for autonomous
+       agents, making the current robust standards necessary rather than excessive.
+  ⚑ nodes mutated a shared dict — no protocol was used or needed
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — A debate in LangGraph is a cyclic graph over one state dict: pro→con→pro…→judge. No
+messages cross a boundary; there is no boundary. This is the cleanest demonstration that
+LangGraph solves orchestration, not communication.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  compose   [brain=openai:qwen3.5-4b · stack=compose · i=13/13]
+══════════════════════════════════════════════════════════════════════════════
+  ⚑ a2a-research on :9101 already healthy — reusing
+  ⚑ a2a-writer on :9103 already healthy — reusing
+  ⚑ mcp-workers on :9201 already healthy — reusing
+
+▶ One graph, three protocols
+  ⋅ orchestration: LangGraph supervisor (in-process)
+  ⋅ research + writing: A2A servers :9101/:9103 (agent↔agent)
+  ⋅ arithmetic: MCP server :9201 (agent→tool)
+user: Compute 12*12 first. Then ask the Protocol Researcher what the A2A protocol is. Finally,
+      ask the Technical Writer to write one sentence that combines the number and the A2A
+      definition.
+  ⚑ supervisor delegates; each worker's tool crosses a real protocol boundary:
+      → MCP tools/call ask_math (: 9201)  Compute 12*12.
+      ← MCP result ← ask_math  To compute $12 \times 12$, we can use the distributive property or sta
+      → A2A message/send → Protocol Researcher (: 9101)  What is the A2A protocol?
+      ← A2A reply ← Protocol Researcher  The **A2A (Agent-to-Agent)** protocol is a standardized communication
+      → A2A message/send → Technical Writer (: 9103)  Write one sentence that combines the number 144 and the definition of
+      ← A2A reply ← Technical Writer  The A2A protocol facilitates secure, real-time communication between a
+    → MCP: ask_mcp_math  {'question': 'Compute 12*12.'}
+    ← result ← ask_mcp_math  To compute $12 \times 12$, we can use the distributive property or sta
+    → A2A: ask_a2a_research  {'question': 'What is the A2A protocol?'}
+    ← result ← ask_a2a_research  The **A2A (Agent-to-Agent)** protocol is a standardized communication
+    → A2A: ask_a2a_writer  {'question': 'Write one sentence that combines the number 144 and the
+    ← result ← ask_a2a_writer  The A2A protocol facilitates secure, real-time communication between a
+
+▶ Synthesis
+supervisor → user: Here is the combined response:  **Mathematical Calculation:** $12 \times 12
+                   = 144$.  **Protocol Definition:** The A2A (Agent-to-Agent) protocol is a
+                   standardized communication framework designed to enable interoperability
+                   between autonomous AI agents, defining a common set of instructions and
+                   data structures for seamless interaction.  **Combined Sentence:** The A2A
+                   protocol facilitates secure, rea
+  ⚑ LangGraph chose the plan; A2A/MCP carried the work across process boundaries
+
+──────────────────────────────────────────────────────────────────────────────
+PROOF — The three stacks are layers, not competitors: LangGraph orchestrates the plan (in-
+process graph), A2A carries agent-to-agent delegation (autonomous server-side agents with
+cards and task state), MCP extends the orchestrator with tools. Interoperability is exactly
+the seam where LangGraph alone cannot help — and where A2A/MCP slot in cleanly.
+──────────────────────────────────────────────────────────────────────────────
+
+══════════════════════════════════════════════════════════════════════════════
+  SUMMARY   [brain=openai:qwen3.5-4b · total=286s]
+══════════════════════════════════════════════════════════════════════════════
+  ✔ a2a-routing            14.8s   resolved card Protocol Researcher
+  ✔ a2a-supervisor         13.6s   outer_round_trips=1
+  ✔ a2a-debate             27.3s   r1: pro_states=[3] con_states=[3] ctx_kept=True
+  ✔ a2a-streaming          12.6s   non_streaming_events=1
+  ✔ a2a-longrunning        59.3s   subscribe_updates=6
+  ✔ mcp-routing            17.6s   tools_listed=8
+  ✔ mcp-debate-failure     56.7s   r1: client-mediated, 2 tool calls, state threaded by HOST
+  ✔ mcp-sampling            3.0s   http_sampling=refused_by_design
+  ✔ mcp-longrunning         5.0s   blocked_seconds=5.0
+  ✔ lg-routing              7.4s   q→math
+  ✔ lg-supervisor          21.3s   workers_delegated=true
+  ✔ lg-debate              29.9s   rounds=3
+  ✔ compose                16.9s   a2a_hops=2
+
+  ⋅ demos: 13/13 ok
